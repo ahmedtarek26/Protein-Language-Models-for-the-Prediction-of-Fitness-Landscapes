@@ -1,0 +1,11 @@
+__pycache__/
+data/GFP_AEQVI.csv
+data/1EMA.pdb
+cache/
+results/*.aux
+results/*.log
+results/*.out
+gpu-run/
+results/predictions.csv
+results/pair_residuals.csv
+results/split_manifest.csv

@@ -1,0 +1,72 @@
+# Protein fitness landscapes with ESM-2, ESM3, and GeoEpiNet
+
+The [project report](results/report.pdf) covers the original two-assay study, the GeoEpiNet architecture, and the reproducible avGFP evaluation. Section 2 has a diagram of the two GeoEpiNet branches and a results table for the three matched conditions.
+
+## GeoEpiNet
+
+GeoEpiNet is the custom regression head developed for the project. Its backbone MLP uses the mean of the mutated-site embeddings. A second branch combines two distinct site embeddings and optionally scales their interaction by the distance between the residues. The model adds the two branches to predict fluorescence. [Model implementation](geoepinet.py)
+
+The revised experiment trains on double mutants and tests on held-out residue pairs. Backbone-only, uniform-pair, and distance-weighted models use the same test examples. Their results are pending a pretrained-model run. The available results include the avGFP baselines and the distance-feature Ridge comparison. [Saved baseline metrics](results/test_summary.csv)
+
+### Residual GeoEpiNet
+
+When the two single-mutant effects are measured, the residual model starts from their calibrated additive prediction. It uses a monotonic calibration fitted on the training doubles. Validation MAE chooses the blend between the raw additive score and the calibrated score, then selects the residual network checkpoint with a zero correction available. The residual head and direct head share the same three pair controls. [Global epistasis in avGFP](https://pmc.ncbi.nlm.nih.gov/articles/PMC6094095/)
+
+On the main held-out-pair split, calibration reduced RMSE from **0.1774** to **0.1541**, with Spearman unchanged at **0.6823**. Across grouped redraws with seeds 42, 73, 109, 137, and 173, calibration reduced MAE and RMSE on each test set. The simple distance residual had a small, mixed effect. These data establish the calibrated baseline that the residual neural head must beat. [Test metrics](results/test_summary.csv)
+
+The [root README](../README.md) contains the original two-assay benchmark, including ESM-2, ESM3, and GeoEpiNet. The project report reproduces the key archived scores with their provenance and limitations.
+
+## Reproduce the baseline run
+
+From the repository root, install the CPU dependencies and use the local avGFP variant CSV and 1EMA PDB file.
+
+```bash
+python -m pip install -r gfp/requirements.txt
+python -m gfp.benchmark --samples 2500 --seed 42
+python -m unittest -v gfp.test_benchmark
+```
+
+The local working copy already contains both inputs under `gfp/data/`. In another checkout, supply the ProteinGym `GFP_AEQVI_Sarkisyan_2016.csv` with `--csv` and the [1EMA PDB from RCSB](https://www.rcsb.org/structure/1EMA) with `--pdb`. The reference sequence comes from the included ProteinGym metadata row. The validated local CSV contains 51,714 unique variants. The exact input hashes and software versions are in [run.json](results/run.json). The local copy of 1EMA was obtained from the [bundled 1EMA mirror](https://github.com/landajuela/protein-structural-metrics/blob/main/data/1EMA.pdb).
+
+## Run the matched ESM comparison
+
+Use an environment with PyTorch, Transformers, and the ESM SDK and access to the named pretrained checkpoints. A GPU is practical for the 650M and 1.4B models. The same inputs, seed, and sample size give the same split memberships.
+
+```bash
+python -m gfp.benchmark --samples 2500 --seed 42 --plm --output gfp/plm-results
+```
+
+The experiment fits Ridge, MLP, and Extra Trees to each frozen representation. It compares ESM-2 sequence embeddings with ESM3 sequence embeddings, then uses the same ESM3 checkpoint and heads to estimate the incremental effect of the fixed template tokens. The ESM3 ablation uses the structure-token input and keeps explicit coordinate attention outside that comparison. Alignment excludes unresolved or mismatched residues. A failed structural encoding stops the PLM run. Caches are keyed by variants, reference, template, embedding mode, and software version.
+
+Only the held-out-pair experiment fits GeoEpiNet. Its three heads share the same initialization, training protocol, and two ESM3 site vectors per double mutant. The backbone-only, uniform-pair, and distance-weighted versions test the effect of adding interactions and the incremental effect of distance.
+
+## Evaluation protocols
+
+| Protocol | Train and validation | Test |
+|---|---|---|
+| Random, mixed depths | Split a pool of all singles and sampled multis by unique sequence | Other unique sequences in that pool |
+| Random, singles | Random subsets of singles | Held-out singles |
+| Positional | Singles at residues assigned to three training folds and one validation fold | Singles at an unseen modulo fold, rotating across all five folds |
+| Singles to multiples | Separate training and validation singles | Multi-mutants, also evaluated at depths 2, 3 and 4+ |
+| Held-out pairs | Double mutants grouped by unordered residue pair | Double mutants at distinct pairs, with observed coordinates and both single effects available |
+
+Variant selection is seeded and independent of observed scores. Validation MAE selects Ridge regularization, fixed model candidates, and the GeoEpiNet checkpoint. Models fit training labels only. The held-out-pair residuals use the measured single effects and published approximate wild-type log fluorescence of 3.72. This reference can be supplied with `--wt-score` when an assay-matched measurement is available. Its value shifts all observed epistasis residuals by a constant and affects their sign and the error of the zero-epistasis baseline.
+
+## Related research
+
+- [ProteinGym](https://papers.nips.cc/paper_files/paper/2023/hash/cac723e5ff29f65e3fcbb0739ae91bee-Abstract-Datasets_and_Benchmarks.html) established position-aware supervised evaluation. The revision rotates all five modulo folds on singles and adds explicit validation residues for each rotation.
+- [FLIP](https://openreview.net/pdf?id=ZCv5cetRuN) established mutation-depth splits. [Hie et al.](https://doi.org/10.1016/j.cels.2020.09.007) already trained on avGFP sequences with at most one substitution and evaluated on multi-mutants from the same study. Their score handling and test set differ from this run.
+- [Sarkisyan et al.](https://doi.org/10.1038/nature17995) measured avGFP epistasis against additive log-fluorescence effects. [Johansson et al.](https://www.sciencedirect.com/science/article/pii/S0022283623000906) studied the same landscape with a global nonlinear map of additive effects. This motivates comparison with an additive baseline and care in interpreting a departure from additivity as a direct residue interaction.
+- [Zhang et al.](https://papers.nips.cc/paper_files/paper/2024/hash/b7d795e655c1463d7299688d489e8ef4-Abstract-Conference.html) compared sequence and structure contributions to fitness prediction. The incremental question here is whether the same ESM3 checkpoint gains predictive accuracy from avGFP structure tokens under matched splits and heads.
+
+## Results and report
+
+The saved baseline run evaluates the training mean, a position-independent amino-acid-change Ridge, position-specific additive Ridge, and additive Ridge with a distance feature on held-out pairs. The data were run locally. The PLM modes and neural interaction heads require a separate run.
+
+- The benchmark generates `split_manifest.csv`, `predictions.csv`, and `pair_residuals.csv` in the output directory.
+- [Test summary](results/test_summary.csv) and [metrics by split and depth](results/metrics.csv)
+- [Regression figure](results/regression_results.png) and [pair residual figure](results/avGFP_epistasis.png)
+- [Observed and predicted pair residual metrics](results/pair_residual_metrics.csv)
+- [Revised report](results/report.pdf) and [LaTeX source](report.tex)
+
+The benchmark generates the figure files and the LaTeX table inputs from the same predictions. To rebuild the PDF, run `pdflatex -halt-on-error ../report.tex` twice from `gfp/results/`.

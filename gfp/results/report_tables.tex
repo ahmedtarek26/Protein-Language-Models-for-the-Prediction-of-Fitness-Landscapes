@@ -1,0 +1,50 @@
+\newcommand{\RunSeed}{42}
+\newcommand{\CohortSize}{2500}
+\newcommand{\WTScore}{3.72}
+\newcommand{\PairTestCount}{283}
+\newif\ifPLMRun
+\PLMRunfalse
+\newcommand{\SplitRows}{%
+Random, mixed depths & 1750 & 250 & 500 \\
+Random, singles & 650 & 217 & 217 \\
+Positional fold 0 & 656 & 218 & 210 \\
+Positional fold 1 & 650 & 216 & 218 \\
+Positional fold 2 & 631 & 237 & 216 \\
+Positional fold 3 & 644 & 203 & 237 \\
+Positional fold 4 & 671 & 210 & 203 \\
+Singles to multiples & 921 & 163 & 1416 \\
+Held-out pairs & 995 & 138 & 283 \\
+}
+\newcommand{\MetricRows}{%
+Random, mixed depths & Amino-acid Ridge & 0.638 & 0.523 & 0.701 \\
+Random, mixed depths & Additive Ridge & 0.673 & 0.441 & 0.611 \\
+Random, singles & Amino-acid Ridge & 0.248 & 0.358 & 0.590 \\
+Random, singles & Additive Ridge & -- & 0.379 & 0.608 \\
+Positional (five folds) & Amino-acid Ridge & 0.232 & 0.348 & 0.597 \\
+Positional (five folds) & Additive Ridge & -- & 0.375 & 0.621 \\
+Singles to multiples & Amino-acid Ridge & 0.341 & 0.914 & 1.265 \\
+Singles to multiples & Additive Ridge & 0.475 & 0.955 & 1.298 \\
+Held-out pairs & Amino-acid Ridge & 0.208 & 0.267 & 0.389 \\
+Held-out pairs & Additive Ridge & 0.470 & 0.181 & 0.277 \\
+Held-out pairs & Additive + distance Ridge & 0.475 & 0.180 & 0.277 \\
+}
+\newcommand{\ResidualRows}{%
+Mean & 0.098 & 0.295 & 0.419 \\
+Amino-acid Ridge & 0.062 & 0.267 & 0.389 \\
+Additive Ridge & 0.147 & 0.181 & 0.277 \\
+Additive + distance Ridge & 0.152 & 0.180 & 0.277 \\
+Measured-singles additive null & -- & 0.110 & 0.177 \\
+Calibrated singles & 0.191 & 0.107 & 0.154 \\
+Calibrated singles + distance & 0.194 & 0.107 & 0.154 \\
+}
+\newcommand{\GeoRows}{%
+Measured singles, raw sum & 0.682 & 0.110 & 0.177 & 0.042 \\
+Calibrated singles & 0.682 & 0.107 & 0.154 & -- \\
+Calibrated singles + distance & 0.684 & 0.107 & 0.154 & -0.012 \\
+Direct head, backbone & Pending & Pending & Pending & Pending \\
+Direct head, uniform pairs & Pending & Pending & Pending & Pending \\
+Direct head, weighted pairs & Pending & Pending & Pending & Pending \\
+Residual head, backbone & Pending & Pending & Pending & Pending \\
+Residual head, uniform pairs & Pending & Pending & Pending & Pending \\
+Residual head, weighted pairs & Pending & Pending & Pending & Pending \\
+}

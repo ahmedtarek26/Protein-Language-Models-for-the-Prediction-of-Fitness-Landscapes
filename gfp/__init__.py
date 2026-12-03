@@ -1,0 +1,1 @@
+"""Revised ProteinGym avGFP benchmark."""

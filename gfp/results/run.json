@@ -1,0 +1,33 @@
+{
+  "assay": "GFP_AEQVI_Sarkisyan_2016",
+  "evaluated_variants": 3878,
+  "data_rows": 51714,
+  "seed": 42,
+  "random_cohort_size": 2500,
+  "wt_score": 3.72,
+  "wt_score_source": "Gonzalez Somermeyer et al. (2022), eLife 75842, Table 1, reported mean",
+  "assay_csv_sha256": "581e0478938e493786a6b52aca6aa60289c2775f71e9959ad7bae01694e3e76a",
+  "metadata_sha256": "62ce7760fd66873cb06ccb2cf8c7fa1869e2ad974734b657609f4cbcc7faaf29",
+  "pdb_sha256": "f1b9fdc2b871cc41f21f645a21b4948ce12d79b29197256330b108c9b503b088",
+  "template_residues_available": 223,
+  "masked_template_mismatches": {
+    "64": [
+      "L",
+      "F"
+    ],
+    "80": [
+      "Q",
+      "R"
+    ]
+  },
+  "packages": {
+    "numpy": "2.5.5",
+    "pandas": "3.1.1",
+    "scipy": "1.18.1",
+    "scikit-learn": "1.9.1",
+    "matplotlib": "3.11.2"
+  },
+  "pair_calibration_weight": 0.75,
+  "plm_executed": false,
+  "embeddings": []
+}

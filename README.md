@@ -1,4 +1,8 @@
 # Predicting Protein Fitness Landscapes Using Protein Language Models
+
+> [!IMPORTANT]
+> The [revised project report](gfp/results/report.pdf) presents GeoEpiNet, the original two-assay benchmark, and the reproducible avGFP re-evaluation. The [updated benchmark](gfp/README.md) includes Residual GeoEpiNet, verified avGFP baselines, and instructions for the pending PLM runs. The results below are archived from the original protocol.
+
 ### A Comparative Investigation of ESM-2 and ESM3 under Rigorous Generalization Splits
 
 **Author:** Ahmed Tarek Elsayed Mohamed Elsayed (`s322413@ds.units.it`)  

@@ -1,0 +1,25 @@
+\begin{tikzpicture}[
+    font=\small,
+    flow/.style={-{Stealth[length=2mm]}, thick, draw=black!70},
+    block/.style={draw=black!65, rounded corners=2pt, align=center, minimum height=9mm, text width=44mm},
+    input/.style={block, fill=black!4},
+    backbone/.style={block, fill=teal!11},
+    pair/.style={block, fill=violet!9},
+]
+\node[input,text width=58mm] (input) at (0,0) {Two ESM3 site deltas\\$\Delta z_i,\,\Delta z_j$};
+\node[backbone] (mean) at (-3.15,-1.35) {Mean of the two deltas};
+\node[pair] (project) at (3.15,-1.35) {Shared site projection $g$};
+\node[backbone] (base) at (-3.15,-2.62) {Backbone MLP\\$h_{\mathrm{base}}$};
+\node[pair] (interact) at (3.15,-2.62) {Elementwise product\\$g(\Delta z_i)\odot g(\Delta z_j)$};
+\node[pair] (weight) at (3.15,-3.96) {Apply pair weight $w_{ij}$\\Project to backbone width};
+\node[input,text width=50mm] (merge) at (0,-5.30) {Add scaled pair feature\\to the backbone output};
+\node[input,text width=50mm] (out) at (0,-6.57) {Linear readout\\Predicted log fluorescence};
+\draw[flow] (input.south) -- ++(0,-0.22) -| (mean.north);
+\draw[flow] (input.south) -- ++(0,-0.22) -| (project.north);
+\draw[flow] (mean) -- (base);
+\draw[flow] (project) -- (interact);
+\draw[flow] (interact) -- (weight);
+\draw[flow] (base.south) |- (merge.west);
+\draw[flow] (weight.south) |- (merge.east);
+\draw[flow] (merge) -- (out);
+\end{tikzpicture}
