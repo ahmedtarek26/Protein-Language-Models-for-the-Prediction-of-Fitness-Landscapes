@@ -5,7 +5,7 @@ import unittest
 
 import numpy as np
 
-from .data import DATA, make_splits, read_assay
+from .data import TEMPLATE_PDB, make_splits, read_assay
 from .embeddings import Deltas
 from .evaluation import distance_residual_predictions, metrics
 from .pair_prior import fit_pair_prior
@@ -16,7 +16,7 @@ class AvGFPEvaluationTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.frame, reference = read_assay()
-        cls.coords, cls.mismatches = aligned_backbone(DATA / "1EMA.pdb", reference)
+        cls.coords, cls.mismatches = aligned_backbone(TEMPLATE_PDB, reference)
         cls.splits = make_splits(cls.frame, cls.coords, 2500, 42)
 
     def test_depth_keeps_all_singles_out_of_test(self):

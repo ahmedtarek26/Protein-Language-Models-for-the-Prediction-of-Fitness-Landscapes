@@ -11,7 +11,14 @@ from sklearn.model_selection import GroupShuffleSplit, train_test_split
 ASSAY = "GFP_AEQVI_Sarkisyan_2016"
 AMINO_ACIDS = "ACDEFGHIKLMNPQRSTVWY"
 SUBSTITUTION = re.compile(rf"([{AMINO_ACIDS}])(\d+)([{AMINO_ACIDS}])")
-DATA = Path(__file__).parent / "data"
+DATA = Path(__file__).resolve().parent / "data"
+WORKSPACE_DATA = DATA.parents[2] / "data"
+INPUT_FILES = ("GFP_AEQVI.csv", "1EMA.pdb")
+INPUT_DATA = DATA
+if not all((DATA / name).is_file() for name in INPUT_FILES):
+    if all((WORKSPACE_DATA / name).is_file() for name in INPUT_FILES):
+        INPUT_DATA = WORKSPACE_DATA
+ASSAY_CSV, TEMPLATE_PDB = (INPUT_DATA / name for name in INPUT_FILES)
 
 
 @dataclass(frozen=True)
@@ -24,7 +31,7 @@ class Split:
         return {"train": self.train, "validation": self.validation, "test": self.test}
 
 
-def read_assay(path=DATA / "GFP_AEQVI.csv"):
+def read_assay(path=ASSAY_CSV):
     """Read the fixed assay reference and check every annotated mutation against it."""
     metadata = pd.read_csv(DATA / "assay.csv").set_index("DMS_id").loc[ASSAY]
     reference = metadata.target_seq

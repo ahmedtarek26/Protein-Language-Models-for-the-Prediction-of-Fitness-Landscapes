@@ -31,7 +31,9 @@ The command assumes a checkout inside the local `project/` directory, with
 `GFP_AEQVI.csv` and `1EMA.pdb` in the adjacent `data/` directory. Elsewhere,
 point `--csv` at the ProteinGym `GFP_AEQVI_Sarkisyan_2016.csv` and `--pdb` at
 your [1EMA PDB file](https://www.rcsb.org/structure/1EMA). Choose a local
-`--output` directory for the new run. The reference sequence comes from the
+`--output` directory for the new run. The benchmark and test suite find the
+input pair in `gfp/data/` or the adjacent `../data/` by default.
+The reference sequence comes from the
 included ProteinGym metadata row. The validated CSV contains 51,714 unique
 variants. The exact input hashes and software versions are in
 [run.json](results/run.json). The archived run used the

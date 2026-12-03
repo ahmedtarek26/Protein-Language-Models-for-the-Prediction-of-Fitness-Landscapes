@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from .data import ASSAY, DATA, Split, make_splits, read_assay
+from .data import ASSAY, ASSAY_CSV, DATA, TEMPLATE_PDB, Split, make_splits, read_assay
 from .evaluation import (
     baseline_predictions, distance_residual_predictions, metrics, plm_predictions, prediction_tables,
 )
@@ -58,8 +58,8 @@ def evaluate_pair_residuals(frame, split, predictions, backbone, wt_score):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--csv", type=Path, default=DATA / "GFP_AEQVI.csv")
-    parser.add_argument("--pdb", type=Path, default=DATA / "1EMA.pdb")
+    parser.add_argument("--csv", type=Path, default=ASSAY_CSV)
+    parser.add_argument("--pdb", type=Path, default=TEMPLATE_PDB)
     parser.add_argument("--samples", type=int, default=2500, help="Random cohort size, including all singles")
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--output", type=Path, default=Path("gfp/results"))
