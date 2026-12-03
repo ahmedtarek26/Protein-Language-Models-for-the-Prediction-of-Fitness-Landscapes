@@ -22,18 +22,28 @@ From the repository root, install the CPU dependencies and use the local avGFP v
 
 ```bash
 python -m pip install -r gfp/requirements.txt
-python -m gfp.benchmark --samples 2500 --seed 42
+python -m gfp.benchmark --csv ../data/GFP_AEQVI.csv --pdb ../data/1EMA.pdb \
+  --samples 2500 --seed 42 --output ../results/avGFP
 python -m unittest -v gfp.test_benchmark
 ```
 
-The local working copy already contains both inputs under `gfp/data/`. In another checkout, supply the ProteinGym `GFP_AEQVI_Sarkisyan_2016.csv` with `--csv` and the [1EMA PDB from RCSB](https://www.rcsb.org/structure/1EMA) with `--pdb`. The reference sequence comes from the included ProteinGym metadata row. The validated local CSV contains 51,714 unique variants. The exact input hashes and software versions are in [run.json](results/run.json). The local copy of 1EMA was obtained from the [bundled 1EMA mirror](https://github.com/landajuela/protein-structural-metrics/blob/main/data/1EMA.pdb).
+The command assumes a checkout inside the local `project/` directory, with
+`GFP_AEQVI.csv` and `1EMA.pdb` in the adjacent `data/` directory. Elsewhere,
+point `--csv` at the ProteinGym `GFP_AEQVI_Sarkisyan_2016.csv` and `--pdb` at
+your [1EMA PDB file](https://www.rcsb.org/structure/1EMA). Choose a local
+`--output` directory for the new run. The reference sequence comes from the
+included ProteinGym metadata row. The validated CSV contains 51,714 unique
+variants. The exact input hashes and software versions are in
+[run.json](results/run.json). The archived run used the
+[bundled 1EMA mirror](https://github.com/landajuela/protein-structural-metrics/blob/main/data/1EMA.pdb).
 
 ## Run the matched ESM comparison
 
 Use an environment with PyTorch, Transformers, and the ESM SDK and access to the named pretrained checkpoints. A GPU is practical for the 650M and 1.4B models. The same inputs, seed, and sample size give the same split memberships.
 
 ```bash
-python -m gfp.benchmark --samples 2500 --seed 42 --plm --output gfp/plm-results
+python -m gfp.benchmark --csv ../data/GFP_AEQVI.csv --pdb ../data/1EMA.pdb \
+  --samples 2500 --seed 42 --plm --output ../results/avGFP-plm
 ```
 
 The experiment fits Ridge, MLP, and Extra Trees to each frozen representation. It compares ESM-2 sequence embeddings with ESM3 sequence embeddings, then uses the same ESM3 checkpoint and heads to estimate the incremental effect of the fixed template tokens. The ESM3 ablation uses the structure-token input and keeps explicit coordinate attention outside that comparison. Alignment excludes unresolved or mismatched residues. A failed structural encoding stops the PLM run. Caches are keyed by variants, reference, template, embedding mode, and software version.

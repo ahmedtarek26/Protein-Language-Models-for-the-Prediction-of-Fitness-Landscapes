@@ -18,7 +18,7 @@ This repository evaluates whether conditioning protein foundation models on 3D c
 
 ```bash
 # 1. Clone the repository
-git clone [https://github.com/ahmedtarek26/Protein-Language-Models-for-the-Prediction-of-Fitness-Landscapes.git](https://github.com/ahmedtarek26/Protein-Language-Models-for-the-Prediction-of-Fitness-Landscapes.git)
+git clone https://github.com/ahmedtarek26/Protein-Language-Models-for-the-Prediction-of-Fitness-Landscapes.git
 cd Protein-Language-Models-for-the-Prediction-of-Fitness-Landscapes
 
 # 2. Install dependencies
@@ -179,29 +179,20 @@ Standard pooling heads enforce linear additivity and discard non-linear spatial 
 
 ---
 
-## 5. Repository Structure and Usage
+## 5. Repository and Local Workspace
 
 ```text
 Protein-Language-Models-for-the-Prediction-of-Fitness-Landscapes/
-│
-├── data/                         # DMS assay CSVs and crystal structure PDBs
-├── embeddings/                   # Precomputed ESM-2 and ESM3 delta vectors (.npy)
-├── results/                      # Output metric tables and evaluation plots
-│   ├── data_split_schematic.png
-│   ├── mutational_heatmap.png
-│   ├── epistatic_distance_distribution.png
-│   └── cross_protein_master_diagnostics.png
-│
-├── src/
-│   ├── __init__.py
-│   ├── data.py                   # Data ingestion, sequence formatting & split logic
-│   ├── extract_embeddings.py     # ESM-2 & ESM3 site-directed delta extraction
-│   ├── models.py                 # Ridge, XGBoost, ProteinMLP & GeoEpiNet architectures
-│   ├── evaluate.py               # Spearman, Pearson, and NDCG@10% evaluation loops
-│   └── visualize.py              # Diagnostic plotting scripts
-│
-├── main.py                       # Main pipeline execution entrypoint
-├── requirements.txt
-├── report.tex                    # LaTeX manuscript source
-└── predict_protein_fitness_landscapes_2.pdf # Compiled report PDF
+├── gfp/                 # Revised avGFP evaluation and report source
+│   └── results/         # Published metrics, figures, and report
+├── src/                 # Original benchmark code
+│   └── img/             # Original figures used in this README
+├── main.py              # Original benchmark entry point
+└── requirements.txt
 ```
+
+In the local course workspace, the Git checkout sits inside `project/`
+alongside `data/` (assay CSVs), `results/` (archived benchmark outputs),
+`reports/` (report drafts), `notebooks/`, and `references/`.
+See the [avGFP setup instructions](gfp/README.md#reproduce-the-baseline-run)
+for using a dataset from the adjacent `data/` folder.
