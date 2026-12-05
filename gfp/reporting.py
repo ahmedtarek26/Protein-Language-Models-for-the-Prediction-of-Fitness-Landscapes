@@ -82,7 +82,7 @@ def write_figures_and_tables(scores, pairs, pair_scores, counts, run, output):
         r"\newcommand{\WTScore}{" + str(run["wt_score"]) + "}",
         r"\newcommand{\PairTestCount}{" + str(counts.at["held_out_pairs", "test"]) + "}",
         r"\newif\ifPLMRun",
-        r"\PLMRuntrue" if run["plm_executed"] else r"\PLMRunfalse",
+        r"\PLMRuntrue" if run["plm_executed"] and run.get("plm_scope") != "held_out_pairs" else r"\PLMRunfalse",
         r"\newcommand{\SplitRows}{%",
     ]
     for name, row in counts.iterrows():

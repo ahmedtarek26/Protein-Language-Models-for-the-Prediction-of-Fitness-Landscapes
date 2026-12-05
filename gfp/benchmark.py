@@ -64,7 +64,9 @@ def main():
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--output", type=Path, default=Path("gfp/results"))
     parser.add_argument("--cache", type=Path, default=Path("gfp/cache"))
-    parser.add_argument("--plm", action="store_true", help="Compute ESM-2/ESM3 embeddings and fit the matched controls")
+    plm = parser.add_mutually_exclusive_group()
+    plm.add_argument("--plm", action="store_true", help="Compute ESM-2/ESM3 embeddings and fit the matched controls")
+    plm.add_argument("--pair-only", action="store_true", help="Run ESM3 with structure tokens on held-out pairs")
     parser.add_argument("--require-cuda", action="store_true", help="Stop if the requested PLM run cannot use CUDA")
     parser.add_argument("--batch-size", type=int, default=2, help="Frozen PLM inference batch size")
     parser.add_argument("--wt-score", type=float, default=DEFAULT_WT_SCORE, help="avGFP reference score on the assay scale")
@@ -72,16 +74,17 @@ def main():
     if args.batch_size < 1 or not np.isfinite(args.wt_score):
         parser.error("Batch size must be positive and wild-type score finite")
 
-    if args.require_cuda and not args.plm:
-        parser.error("--require-cuda requires --plm")
+    if args.require_cuda and not (args.plm or args.pair_only):
+        parser.error("--require-cuda requires --plm or --pair-only")
 
     compute = None
-    if args.plm:
+    if args.plm or args.pair_only:
         # Fail before any baseline output is written if an optional dependency is missing.
         import importlib.util
-        missing = [lib for lib in ("torch", "transformers", "esm") if importlib.util.find_spec(lib) is None]
+        dependencies = ("torch", "esm") if args.pair_only else ("torch", "transformers", "esm")
+        missing = [lib for lib in dependencies if importlib.util.find_spec(lib) is None]
         if missing:
-            parser.error(f"The full PLM run requires {', '.join(missing)}")
+            parser.error(f"The requested PLM run requires {', '.join(missing)}")
 
         import torch
 
@@ -126,17 +129,22 @@ def main():
     )
 
     embedding_manifests = []
-    if args.plm:
+    if args.plm or args.pair_only:
         from .embeddings import MODES, cached_deltas
         from .geoepinet import paired_predictions
 
-        subset = frame.loc[kept].reset_index(drop=True)
-        for mode in MODES:
+        plm_splits = {"held_out_pairs": pair_split} if args.pair_only else splits
+        embedding_ids = (
+            np.unique(np.concatenate(list(pair_split.partitions().values()))) if args.pair_only else kept
+        )
+        subset = frame.loc[embedding_ids].reset_index(drop=True)
+        modes = ("ESM3 structure tokens",) if args.pair_only else MODES
+        for mode in modes:
             deltas, manifest = cached_deltas(subset, reference, backbone, mode, args.cache, device, args.batch_size)
             embedding_manifests.append(manifest)
             pooled = deltas.mean()
-            for name, split in splits.items():
-                local = Split(*(np.searchsorted(kept, ids) for ids in split.partitions().values()))
+            for name, split in plm_splits.items():
+                local = Split(*(np.searchsorted(embedding_ids, ids) for ids in split.partitions().values()))
                 for model, values in plm_predictions(pooled, local, subset.score.to_numpy(), args.seed):
                     record(name, f"{mode} + {model}", values)
                 if name == "held_out_pairs" and mode == "ESM3 structure tokens":
@@ -180,7 +188,8 @@ def main():
         "masked_template_mismatches": mismatches,
         "packages": {lib: version(lib) for lib in ("numpy", "pandas", "scipy", "scikit-learn", "matplotlib")},
         "pair_calibration_weight": pair_prior.calibration_weight,
-        "plm_executed": args.plm,
+        "plm_executed": args.plm or args.pair_only,
+        "plm_scope": "held_out_pairs" if args.pair_only else "full" if args.plm else None,
         "plm_compute": compute,
         "embeddings": embedding_manifests,
     }

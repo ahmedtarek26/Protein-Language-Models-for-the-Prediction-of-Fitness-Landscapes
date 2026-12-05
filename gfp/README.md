@@ -16,6 +16,36 @@ On the main held-out-pair split, calibration reduced RMSE from **0.1774** to **0
 
 The [root README](../README.md) contains the original two-assay benchmark, including ESM-2, ESM3, and GeoEpiNet. The project report reproduces the key archived scores with their provenance and limitations.
 
+## Run GeoEpiNet from a Colab terminal
+
+Select a GPU runtime in Colab. Request access to the
+[ESM3 open checkpoint](https://huggingface.co/biohub/esm3-sm-open-v1)
+before starting. In a terminal, `hf auth login` prompts for a Hugging Face
+read token. Keep the token out of notebook cells and Git.
+
+```bash
+git clone --depth 1 https://github.com/ahmedtarek26/Protein-Language-Models-for-the-Prediction-of-Fitness-Landscapes.git
+cd Protein-Language-Models-for-the-Prediction-of-Fitness-Landscapes
+nvidia-smi
+python -m pip install -r gfp/requirements-gpu.txt
+hf auth login
+bash gfp/download_inputs.sh
+python -m gfp.benchmark --pair-only --require-cuda --batch-size 1 --output runs/avGFP-pairs
+```
+
+This runs the CPU baselines and extracts structure-conditioned ESM3 embeddings
+only for the held-out-pair experiment. It fits the direct and residual
+GeoEpiNet controls on the original seed-42 split. For the broader comparison
+across ESM-2 and both ESM3 embedding modes, use `--plm` in place of
+`--pair-only` and set a separate output directory.
+
+Read `runs/avGFP-pairs/test_summary.csv` for fitness metrics and
+`pair_residual_metrics.csv` in the same directory for residual metrics.
+Download the output and `gfp/cache/` before your Colab runtime ends.
+The benchmark's `run.json` records the assay and structure hashes. To repeat
+the archived run with exactly the same files, supply your archived
+`GFP_AEQVI.csv` and `1EMA.pdb` with `--csv` and `--pdb`.
+
 ## Reproduce the baseline run
 
 From the repository root, install the CPU dependencies and use the local avGFP variant CSV and 1EMA PDB file.
