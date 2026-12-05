@@ -51,12 +51,14 @@ def embedding_predictor(mode, reference, backbone, device):
         from esm.models.esm3 import ESM3 as ESM3Model
         from esm.sdk.api import ESMProtein
 
-        # ESM3 defaults to bfloat16 on GPU. Older CUDA cards such as the T4
-        # can run the open checkpoint in float32 without native bfloat16.
-        load_device = device
-        if device.type == "cuda" and torch.cuda.get_device_capability(device)[0] < 8:
-            load_device = torch.device("cpu")
-        model = ESM3Model.from_pretrained(ESM3, device=load_device).to(device).eval()
+        # ESM3's raw forward creates float32 confidence features. Use
+        # autocast on GPUs with native BF16, and keep the T4 path in FP32.
+        use_bf16 = device.type == "cuda" and torch.cuda.get_device_capability(device)[0] >= 8
+        load_device = device if use_bf16 else torch.device("cpu")
+        model = ESM3Model.from_pretrained(ESM3, device=load_device)
+        if not use_bf16:
+            model = model.float().to(device)
+        model.eval()
         structure = None
         if mode == "ESM3 structure tokens":
             atom37 = torch.full((len(reference), 37, 3), torch.nan)
@@ -73,7 +75,8 @@ def embedding_predictor(mode, reference, backbone, device):
             tracks = {"sequence_tokens": tokens.to(device)}
             if structure is not None:
                 tracks["structure_tokens"] = structure.expand(len(sequences), -1)
-            return model.forward(**tracks).embeddings
+            with torch.autocast(device_type=device.type, dtype=torch.bfloat16, enabled=use_bf16):
+                return model.forward(**tracks).embeddings
 
     return hidden
 
