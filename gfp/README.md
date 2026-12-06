@@ -6,7 +6,7 @@ The [project report](results/report.pdf) covers the original two-assay study, th
 
 GeoEpiNet is the custom regression head developed for the project. Its backbone MLP uses the mean of the mutated-site embeddings. A second branch combines two distinct site embeddings and optionally scales their interaction by the distance between the residues. The model adds the two branches to predict fluorescence. [Model implementation](geoepinet.py)
 
-The revised experiment trains on double mutants and tests on held-out residue pairs. Backbone-only, uniform-pair, and distance-weighted models use the same test examples. Their results are pending a pretrained-model run. The available results include the avGFP baselines and the distance-feature Ridge comparison. [Saved baseline metrics](results/test_summary.csv)
+The revised experiment trains on double mutants and tests on held-out residue pairs. Backbone-only, uniform-pair, and distance-weighted models use the same test examples. their results are reported in the project overview. The available results include the avGFP baselines and the distance-feature Ridge comparison. [Saved baseline metrics](results/test_summary.csv)
 
 ### Residual GeoEpiNet
 
@@ -103,7 +103,7 @@ Variant selection is seeded and independent of observed scores. Validation MAE s
 
 ## Results and report
 
-The saved baseline run evaluates the training mean, a position-independent amino-acid-change Ridge, position-specific additive Ridge, and additive Ridge with a distance feature on held-out pairs. The data were run locally. The PLM modes and neural interaction heads require a separate run.
+The saved baseline run evaluates the training mean, a position-independent amino-acid-change Ridge, position-specific additive Ridge, and additive Ridge with a distance feature on held-out pairs. The data were run locally. The Colab follow-up completed the held-out-pair PLM mode and neural controls in a separate run.
 
 - The benchmark generates `split_manifest.csv`, `predictions.csv`, and `pair_residuals.csv` in the output directory.
 - [Test summary](results/test_summary.csv) and [metrics by split and depth](results/metrics.csv)
@@ -111,4 +111,17 @@ The saved baseline run evaluates the training mean, a position-independent amino
 - [Observed and predicted pair residual metrics](results/pair_residual_metrics.csv)
 - [Revised report](results/report.pdf) and [LaTeX source](report.tex)
 
-The benchmark generates the figure files and the LaTeX table inputs from the same predictions. To rebuild the PDF, run `pdflatex -halt-on-error ../report.tex` twice from `gfp/results/`.
+The benchmark generates the figure files and the LaTeX table inputs from the same predictions. To rebuild the PDF, run `pdflatex -halt-on-error -output-directory=gfp/results gfp/report.tex` twice from the repository root.
+
+## Estimate uncertainty on the held-out-pair test
+
+Run this on the completed Colab prediction export. It resamples whole residue
+pairs and compares the three direct GeoEpiNet heads on the same resampled
+examples. The percentile intervals describe test-set sampling uncertainty for
+these fitted models on this split. Positive Spearman differences favor the
+first model. Negative MAE and RMSE differences favor the first model.
+
+```bash
+python -m gfp.bootstrap_pairs runs/avGFP-pairs/pair_residuals.csv \
+  > runs/avGFP-pairs/pair_bootstrap.csv
+```
