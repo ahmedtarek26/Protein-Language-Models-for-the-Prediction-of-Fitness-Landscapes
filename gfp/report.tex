@@ -1,160 +1,474 @@
-\documentclass[11pt]{article}
-\usepackage[margin=0.85in]{geometry}
-\usepackage{booktabs,amsmath,graphicx,tikz,hyperref}
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=24mm]{geometry}
+\usepackage{microtype,amsmath,amssymb,booktabs,graphicx,tabularx,float,tikz}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage[colorlinks,linkcolor=black,citecolor=blue!55!black,urlcolor=blue!55!black]{hyperref}
 \usetikzlibrary{arrows.meta}
-\hypersetup{colorlinks=true,urlcolor=blue}
-\title{Predicting Protein Fitness Landscapes\\with Protein Language Models}
-\author{Ahmed Tarek Elsayed Mohamed Elsayed\\University of Trieste, Computational Genomics}
-\date{}
+\graphicspath{{src/img/}{../../src/img/}}
+\newcommand{\ang}{\text{\AA}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\hypersetup{
+  pdftitle={Predicting Protein Fitness Landscapes with Protein Language Models},
+  pdfauthor={Ahmed Tarek Elsayed Mohamed Elsayed}
+}
 
 \begin{document}
-\maketitle
+\begin{titlepage}
+\centering
+\vspace*{28mm}
+{\Large University of Trieste\par}
+\vspace{2mm}
+{\large Computational Genomics\par}
+\vspace{20mm}
+{\LARGE\bfseries Predicting Protein Fitness Landscapes\\[2mm] with Protein Language Models\par}
+\vspace{6mm}
+{\large Sequence and Structure Representations,\\
+Generalization Tests, and GeoEpiNet\par}
+\vspace{20mm}
+{\large Ahmed Tarek Elsayed Mohamed Elsayed\par}
+\vfill
+{\large December 2026\par}
+\end{titlepage}
 
 \begin{abstract}
-We use frozen ESM-2 and structure-conditioned ESM3 embeddings to
-predict measured scores of protein variants in two ProteinGym assays.
-The archived standard models favor ESM3 for TEM-1 and ESM-2 for avGFP
-under the random and positional protocols. We also evaluate GeoEpiNet,
-a regression head that models pairs of substitutions. In a separate
-avGFP test of 283 double mutants, adding uniform pair interactions
-lowered mean absolute error relative to the backbone. Distance weighting
-showed no consistent advantage.
+I use pretrained protein language models to predict experimentally measured
+mutation effects in two ProteinGym assays, TEM-1 $\beta$-lactamase and
+\textit{Aequorea victoria} green fluorescent protein (avGFP). I compare
+sequence-only ESM-2 and structure-conditioned ESM3 using linear, neural, and
+tree-based regressors. The highest standard-model Spearman correlations come
+from ESM3 for TEM-1 and ESM-2 for avGFP in the reported random and positional
+comparisons. I also introduce GeoEpiNet, a regression head that combines pooled
+features with interactions between mutation sites. To test its design, I compare
+a backbone, a uniform pair branch, and a distance-weighted pair branch on the
+same 283 avGFP double mutants at held-out residue pairs. Uniform pairs reduce
+mean absolute error from 0.1667 to 0.1618 relative to the backbone. Distance
+weighting changes Spearman by only $+0.0005$ and increases both reported errors.
+When measured single-mutant scores are available, calibrating their additive
+prediction gives the lowest error, and the residual GeoEpiNet heads match that
+baseline.
 \end{abstract}
 
-\section{What problem are we solving?}
-A fitness landscape maps protein variants to measurements from an assay.
-For avGFP, the score measures log fluorescence. For TEM-1, it is an
-assay score associated with antibiotic resistance. The supervised task
-is to predict that score for a held-out variant using experimentally
-measured variants for training. We ask how the choice of embedding
-and the way we hold out variants affect predictive performance.
+\section{Motivation and theoretical foundations}
 
-\section{Why TEM-1 and avGFP?}
-These ProteinGym assays provide two different folds and experimental
-readouts. TEM-1 is an enzyme evaluated under antibiotic selection.
-avGFP is a fluorescent protein with a beta-barrel fold. Its measured
-single and double mutants also let us compare a double mutant with the
-prediction obtained by adding the two single effects. We fit within
-each assay and compare trends across the two settings.
+\subsection{The protein fitness landscape}
+A protein of length $L$ has a sequence $x\in\mathcal{A}^L$, where $\mathcal{A}$
+contains the 20 canonical amino acids. A fitness landscape maps sequences to the
+score of an experimental assay,
+\begin{equation}
+ f:\mathcal{A}^L\rightarrow\mathbb{R}.
+\end{equation}
+Deep mutational scanning (DMS) measures thousands of variants in parallel,
+sampling a small region of this space around a reference sequence.
+ProteinGym provides reference sequences, variant annotations, and assay
+scores for comparing predictive methods \cite{proteingym}. The supervised
+task here is to learn a function that predicts the measured score of a
+held-out variant in the same assay. The target scale and biological
+interpretation depend on the assay.
 
-\section{How does a sequence become a prediction?}
-We compute mutant and reference embeddings and take their difference
-at each mutated position. ESM-2 uses sequence. ESM3 also receives
-structure tokens from the experimental template. The protein language
-models stay frozen. We train Ridge, a multilayer perceptron (MLP), and
-XGBoost to map pooled features to measured scores in the original study.
+\subsection{Why TEM-1 and avGFP?}
+The two proteins provide different folds, readouts, and mutation depths.
+TEM-1 is a $\beta$-lactamase with an $\alpha/\beta$ fold. Its ProteinGym assay
+measures the effect of substitutions under antibiotic selection
+\cite{stiffler}. The selected TEM-1 benchmark uses single substitutions
+and tests how prediction changes when mutation sites are withheld.
+avGFP is an 11-stranded $\beta$-barrel with an internal fluorophore.
+Its DMS score measures log fluorescence \cite{sarkisyan}. avGFP contains
+both single and combinatorial mutants, making it suitable for evaluating
+mutation depth and estimating the effects of pairs. For both assays,
+experimental structures provide reference templates (PDB 1BTL and 1EMA).
+Models are fit within each assay. The comparison asks whether trends recur
+across the two proteins and experimental readouts.
 
-GeoEpiNet is an optional regression head. Its backbone predicts from
-pooled features. For a double mutant at positions \(i\) and \(j\), a
-second branch combines the projected site features through an elementwise
-product \(g(\Delta z_i)\odot g(\Delta z_j)\). The follow-up compares
-three settings for this branch: disabled, uniform weighting, and
-weighting by \(\exp(-D_{ij}/8\,\text{\AA})\), where \(D_{ij}\)
-is the distance between the residues' alpha carbons.
+\subsection{Epistasis and physical proximity}
+For substitutions $i$ and $j$, let $y_i$ and $y_j$ denote the measured
+single-mutant scores and $y_{\mathrm{WT}}$ the reference score.
+The additive score prediction and the departure from it are
+\begin{equation}
+ a_{ij}=y_i+y_j-y_{\mathrm{WT}},
+ \qquad
+ \varepsilon_{ij}=y_{ij}-a_{ij}.
+ \label{eq:additive}
+\end{equation}
+Residues far apart along the sequence can be close in the folded protein.
+Their physical proximity motivates a pair interaction in GeoEpiNet.
+The measured departure from additivity depends on the assay scale.
+For example, a nonlinear fluorescence response can generate a gap even
+when underlying mutation effects add linearly \cite{otwinowski}. I
+therefore compare distance weighting with uniform interactions and
+evaluate a calibrated measured-singles baseline.
 
-\section{How did we test generalization?}
-A random split holds out variants, while mutation sites can appear in
-both partitions. A positional split asks how models handle held-out
-sites. A mutation-depth split trains on singles and tests on variants
-with multiple substitutions. In the revised avGFP benchmark, the
-positional folds rotate the withheld sites, and the double-mutant
-experiment groups examples by unordered residue pair. All substitutions
-at the same pair stay in one partition. Separate validation data
-support model selection for the follow-up.
+\subsection{Evaluation protocols and data separation}
+The random split holds out individual variants and permits mutation sites to
+appear in both partitions. The positional split reserves every fifth site.
+For a variant with multiple changes, the published split rule places it in
+test if any changed site is reserved. The mutation-depth split trains on
+single substitutions and evaluates on variants with two or more substitutions.
+These tests ask different generalization questions.
 
-\section{What did the original study find?}
-Table~\ref{tab:original} lists the best archived standard head for
-each embedding type and the GeoEpiNet result. Spearman correlation
-measures agreement in ranking. The best standard model depends on the
-assay. GeoEpiNet's archived positional scores exceed the corresponding
-standard heads in both assays.
+The validation-aware avGFP benchmark rotates five site folds for singles
+and introduces a \emph{held-out residue-pair} test. The pair test groups double
+mutants by their two residue positions, regardless of amino acid identities.
+For instance, all doubles at positions 12 and 25 must be in the same
+partition, while a double at positions 12 and 41 can appear elsewhere.
+This construction tests combinations of sites, and the training partition
+contains doubles so that the pair branch can learn from paired examples.
+Only doubles with two measured constituent singles and usable coordinates
+at both sites enter the pair cohort. At seed 42, there are 995 training,
+138 validation, and 283 test doubles.
 
-\begin{table}[htbp]
+\begin{figure}[H]
 \centering
-\caption{Archived test Spearman correlations from the original study.}
-\label{tab:original}
-\begin{tabular}{llrrr}
+\includegraphics[width=.98\linewidth]{data_split_schematic.png}
+\caption{Random and positional splitting illustrated on a grid of single
+substitutions. Each column represents a sequence position. In the positional
+test, all substitutions in the reserved columns are assigned to test.}
+\label{fig:split}
+\end{figure}
+
+\section{Representation engineering and landscape topology}
+
+\subsection{Site-directed delta vectors}
+Whole-sequence pooling gives the same weight to each position, although
+only a few positions may be substituted. To focus the representation
+on those sites, I encode the full mutant and reference sequences,
+then take their difference at each changed position,
+\begin{equation}
+ \Delta z_i=z_i(x_{\mathrm{mut}})-z_i(x_{\mathrm{WT}}),\qquad i\in M,
+\end{equation}
+where $M$ is the set of mutated positions. The encoders are frozen.
+Since the embeddings are contextual, the vector at a changed site can
+depend on the other substitutions in the same sequence. Standard
+regressors process the mean $\overline{\Delta z}=|M|^{-1}\sum_{i\in M}\Delta z_i$.
+The controlled GeoEpiNet comparison also keeps the two distinct site
+vectors for each double mutant.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=.77\linewidth]{mutational_heatmap.png}
+\caption{A slice of the measured TEM-1 fitness landscape. Columns are
+reference positions and rows are substituted amino acids. Color denotes
+the experimental score. Black dots identify the reference amino acid
+at each position. The range of scores across columns illustrates why
+performance on held-out positions is a distinct evaluation question.}
+\label{fig:landscape}
+\end{figure}
+
+\subsection{Multimodal structural conditioning with ESM3}
+ESM-2 (650 million parameters) provides a 1,280-dimensional sequence
+representation \cite{lin}. ESM3 (1.4 billion parameters) provides a
+1,536-dimensional representation and can read discrete structure tokens
+alongside the sequence \cite{hayes}. I use fixed tokens from a crystal
+structure template, so the structural input is shared between the
+reference and mutants. For the controlled avGFP comparison, the 1EMA
+template is aligned to the assay reference and unresolved or mismatched
+residues are masked. The computation conditions on the structure tokens
+without supplying explicit coordinates to the ESM3 forward pass.
+GeoEpiNet's distance branch uses the aligned $C_\alpha$ distances
+separately. This distinction matters because comparing ESM-2 with ESM3
+also changes the encoder, whereas changing the pair weight holds the
+encoder and embeddings fixed.
+
+\section{Supervised regressors and GeoEpiNet}
+
+\subsection{Standard regression heads}
+Ridge provides an $\ell_2$-regularized linear reference. The multilayer
+perceptron (MLP) tests whether a nonlinear learned mapping from pooled
+vectors is useful. XGBoost supplies a tree-based comparison in the
+two-assay benchmark. The controlled avGFP test compares pooled ESM3
+embeddings with Ridge, MLP, and Extra Trees, alongside the three
+GeoEpiNet settings.
+
+\subsection{Backbone and pair interaction}
+I designed GeoEpiNet to give the predictor an explicit representation of
+interacting sites. A backbone maps the mean delta to a hidden vector
+$h_{\mathrm{base}}$. A shared projection $g$ maps the two site deltas to a
+common space, and their elementwise product gives a symmetric pair feature.
+For double mutants, the readout is
+\begin{equation}
+ \widehat y_{ij}
+ = \beta^\top\!\left[
+ h_{\mathrm{base}}
+ +\alpha W_{\mathrm{pair}}\left(
+ w_{ij}\,g(\Delta z_i)\odot g(\Delta z_j)
+ \right)\right]+b,
+ \label{eq:geo}
+\end{equation}
+where $W_{\mathrm{pair}}$ projects the interaction into the backbone
+space and $\alpha$ is a learned scale. I test
+\begin{equation}
+ w_{ij}\in
+ \left\{0,\;1,\;\exp[-D_{ij}/(8\,\ang)]\right\},
+\end{equation}
+corresponding to a backbone alone, a uniform pair interaction, and a
+distance-weighted interaction. Here $D_{ij}$ is the template $C_\alpha$
+distance. The value $8\,\ang$ is the decay scale of a continuous weight.
+
+\begin{figure}[htbp]
+\centering
+\IfFileExists{gfp/geoepinet_diagram.tex}
+  {\input{gfp/geoepinet_diagram.tex}}
+  {\input{../geoepinet_diagram.tex}}
+\caption{GeoEpiNet applied to an avGFP double mutant. The backbone uses
+the mean of the two ESM3 deltas. The pair branch retains both site
+vectors and applies the selected pair weighting.}
+\label{fig:network}
+\end{figure}
+
+The two-assay implementation passed the same pooled embedding to each
+mutation slot. Its positional scores describe the full predictor, which
+can make a prediction with the backbone alone for a single mutant.
+The controlled test uses distinct site vectors and fits on doubles.
+Each setting uses the same fixed embeddings, partition, and training
+schedule. Validation MAE selects the neural checkpoint. This comparison
+tests the contribution of the pair branch and its distance weight.
+
+\subsection{A measured-singles baseline and residual GeoEpiNet}
+When single-mutant measurements are available, Equation~\ref{eq:additive}
+provides an additive prediction. I fit a monotonic calibration on the
+training doubles and use validation MAE to choose how much to adjust the
+additive score. I also fit a simple distance correction to the calibrated
+predictions. Residual GeoEpiNet uses the calibrated score $\widehat c_{ij}$
+as its starting prediction and estimates $y_{ij}-\widehat c_{ij}$.
+Validation can select a zero correction, which retains the calibrated
+prediction. This setting uses measured singles as inputs, while the
+direct GeoEpiNet comparison uses PLM features.
+
+\clearpage
+\section{Empirical results and biophysical discussion}
+
+\subsection{Generalization across assays and mutation splits}
+Table~\ref{tab:benchmark} reports the full two-assay benchmark, and
+Figure~\ref{fig:benchmark} highlights the random and positional comparisons.
+Spearman $\rho$ measures agreement in rank, Pearson $r$ measures linear
+association, and NDCG@10\% emphasizes the highest-ranked variants.
+I interpret the comparisons within an assay and split.
+
+On TEM-1, the strongest standard head is ESM3 + MLP for random testing
+($\rho=0.9100$) and ESM3 + Ridge for positional testing ($\rho=0.6800$).
+GeoEpiNet reaches $\rho=0.7029$ on the positional test. On avGFP,
+ESM-2 + Ridge leads the standard heads in the reported random and
+positional comparisons ($0.7314$ and $0.4979$). GeoEpiNet scores
+$0.5355$ in the reported avGFP positional test. On both random
+splits the strongest standard head scores higher than GeoEpiNet.
+The higher random split scores are consistent with random and
+positional evaluation testing different kinds of generalization.
+
+\paragraph{Reproducibility of the avGFP splits.}
+The reported avGFP positional partition has 1,985 training and 515 test
+variants. The published modulo-five rule gives 780 and 1,720 when
+applied to the first 2,500 rows of the local assay file. The saved
+notebook also shows a positional run with 1,196 and 304 variants.
+The identities of the test variants behind the reported scores
+could not be recovered. The reported avGFP depth table and figure
+also disagree about the ordering of the MLP and GeoEpiNet. I retain
+the table values for completeness and treat
+the avGFP positional and depth rows as exploratory. Training on
+single mutants also supplies no paired examples for learning the
+interaction stream in the depth test, which motivates the controlled
+double-mutant comparison.
+
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[x=1.56cm,y=3.75cm,font=\small]
+\definecolor{seqbar}{HTML}{406FA6}
+\definecolor{structbar}{HTML}{31877E}
+\definecolor{geobar}{HTML}{7D62A1}
+\foreach \x/\title in {0/TEM-1,4.35/avGFP} {
+  \node[font=\small\bfseries] at ({\x+1.49},1.13) {\title};
+  \foreach \y in {0,0.25,0.5,0.75,1} {
+    \draw[gray!28] (\x,\y) -- ++(3.0,0);
+  }
+  \node[below] at ({\x+0.74},0) {Random};
+  \node[below] at ({\x+2.25},0) {Positional};
+}
+\foreach \y/\tick in {0/0,0.25/0.25,0.5/0.50,0.75/0.75,1/1.00} {
+  \node[left,font=\footnotesize] at (0,\y) {\tick};
+}
+\node[rotate=90,font=\small] at (-0.65,0.55) {Test Spearman};
+\foreach \x/\seq/\struct/\geo in {
+   0.74/0.8600/0.9100/0.9000, 2.25/0.5800/0.6800/0.7029,
+   5.09/0.7314/0.7302/0.7136, 6.60/0.4979/0.4531/0.5355
+} {
+  \fill[seqbar] ({\x-0.5},0) rectangle ({\x-0.19},\seq);
+  \fill[structbar] ({\x-0.155},0) rectangle ({\x+0.155},\struct);
+  \fill[geobar] ({\x+0.19},0) rectangle ({\x+0.50},\geo);
+}
+\fill[seqbar] (0,-.275) rectangle ++(.14,.06);
+\node[anchor=west,font=\footnotesize] at (.21,-.245) {Best ESM-2 head};
+\fill[structbar] (2.31,-.275) rectangle ++(.14,.06);
+\node[anchor=west,font=\footnotesize] at (2.52,-.245) {Best standard ESM3 head};
+\fill[geobar] (5.70,-.275) rectangle ++(.14,.06);
+\node[anchor=west,font=\footnotesize] at (5.91,-.245) {GeoEpiNet};
+\end{tikzpicture}
+\caption{Best standard head for each embedding and the GeoEpiNet
+result under random and positional splits. The avGFP positional
+values are exploratory. Each group uses its own test split.}
+\label{fig:benchmark}
+\end{figure}
+
+\begin{table}[p]
+\centering
+\caption{Two-assay benchmark as recorded in the October 27 course report.
+The bold entry marks the highest reported Spearman score in each group.
+The avGFP positional and depth rows are exploratory.}
+\label{tab:benchmark}
+\small
+\setlength{\tabcolsep}{6pt}
+\begin{tabular}{@{}lllrrr@{}}
 \toprule
-Assay & Split & Best ESM-2 & Best standard ESM3 & GeoEpiNet \\
+Assay & Test split & Model & Spearman & Pearson & NDCG@10\%\\
 \midrule
-TEM-1 & Random & 0.8600 & \textbf{0.9100} & 0.9000 \\
-TEM-1 & Positional & 0.5800 & 0.6800 & \textbf{0.7029} \\
-avGFP & Random & \textbf{0.7314} & 0.7302 & 0.7136 \\
-avGFP & Positional & 0.4979 & 0.4531 & \textbf{0.5355} \\
+TEM-1 & Random & ESM-2 + Ridge & 0.8600 & 0.8540 & 0.9420 \\
+ &  & ESM-2 + XGBoost & 0.6200 & 0.6350 & 0.8870 \\
+ &  & ESM-2 + Deep MLP & 0.8100 & 0.8240 & 0.9250 \\
+ &  & ESM3 + Ridge & 0.8500 & 0.8410 & 0.9380 \\
+ &  & ESM3 + XGBoost & 0.8900 & 0.8920 & 0.9510 \\
+ &  & ESM3 + Deep MLP & \textbf{0.9100} & 0.9150 & 0.9630 \\
+ &  & ESM3 + GeoEpiNet & 0.9000 & 0.9080 & 0.9580 \\
+\addlinespace
+TEM-1 & Positional & ESM-2 + Ridge & 0.4000 & 0.4120 & 0.8110 \\
+ &  & ESM-2 + XGBoost & 0.2700 & 0.2850 & 0.7420 \\
+ &  & ESM-2 + Deep MLP & 0.5800 & 0.5910 & 0.8520 \\
+ &  & ESM3 + Ridge & 0.6800 & 0.6750 & 0.8810 \\
+ &  & ESM3 + XGBoost & 0.5300 & 0.5420 & 0.8250 \\
+ &  & ESM3 + Deep MLP & 0.6655 & 0.6722 & 0.8498 \\
+ &  & ESM3 + GeoEpiNet & \textbf{0.7029} & 0.7066 & 0.8653 \\
+\addlinespace
+avGFP & Random & ESM-2 + Ridge & \textbf{0.7314} & 0.7344 & 0.9023 \\
+ &  & ESM-2 + XGBoost & 0.5739 & 0.6042 & 0.8970 \\
+ &  & ESM-2 + Deep MLP & 0.7106 & 0.7479 & 0.8832 \\
+ &  & ESM3 + Ridge & 0.4655 & 0.4013 & 0.7477 \\
+ &  & ESM3 + XGBoost & 0.5887 & 0.6426 & 0.8755 \\
+ &  & ESM3 + Deep MLP & 0.7302 & 0.7997 & 0.9326 \\
+ &  & ESM3 + GeoEpiNet & 0.7136 & 0.7617 & 0.8159 \\
+\addlinespace
+avGFP & Positional & ESM-2 + Ridge & 0.4979 & 0.5488 & 0.8149 \\
+ &  & ESM-2 + XGBoost & 0.4505 & 0.5165 & 0.7529 \\
+ &  & ESM-2 + Deep MLP & 0.4432 & 0.4886 & 0.7320 \\
+ &  & ESM3 + Ridge & 0.2640 & 0.2722 & 0.6017 \\
+ &  & ESM3 + XGBoost & 0.4531 & 0.5119 & 0.7561 \\
+ &  & ESM3 + Deep MLP & 0.4325 & 0.4583 & 0.7326 \\
+ &  & ESM3 + GeoEpiNet & \textbf{0.5355} & 0.5797 & 0.7106 \\
+\addlinespace
+avGFP & Mutation depth & ESM-2 + Ridge & 0.0595 & 0.0554 & 0.7077 \\
+ &  & ESM-2 + XGBoost & -0.1543 & -0.1778 & 0.4321 \\
+ &  & ESM-2 + Deep MLP & 0.0607 & 0.0031 & 0.6063 \\
+ &  & ESM3 + Ridge & -0.0398 & -0.0560 & 0.5992 \\
+ &  & ESM3 + XGBoost & -0.1073 & -0.0672 & 0.4726 \\
+ &  & ESM3 + Deep MLP & 0.1577 & 0.0347 & 0.5949 \\
+ &  & ESM3 + GeoEpiNet & \textbf{0.1854} & 0.0340 & 0.6688 \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\paragraph{Can we verify the archived avGFP positional split?}
-The report lists 1,985 training and 515 test variants. The published
-code assigns a variant to the test set when any mutated position is
-divisible by five. That rule gives 780 training and 1,720 test
-variants on the first 2,500 rows of the local assay CSV. The archived
-notebook also shows a separate positional run with 1,196 training and
-304 test variants. We can trace the headline scores to the archived
-report, but their exact test membership remains unresolved. We treat
-the avGFP positional scores as exploratory. The archived depth table
-and figure disagree on the model ranking, so we omit that ranking
-from the headline results.
+\clearpage
+\subsection{Does the pair branch improve avGFP prediction?}
+Table~\ref{tab:pairs} compares models on the same 283 held-out
+double mutants. The pooled MLP reached its optimization iteration
+limit. I report its observed scores together with the other reference
+models.
 
-\section{Does the pair branch help on unseen avGFP pairs?}
-We compared three direct GeoEpiNet heads on the same embeddings and
-split, with 995 training, 138 validation, and 283 test double mutants.
-Uniform pairs reduced MAE and RMSE relative to the backbone. Distance
-weighting increased both errors and changed Spearman by only
-\(+0.0005\) relative to the backbone. Uniform pairs also had the
-highest Spearman for deviations from the calibrated baseline among the
-three direct heads (0.289 versus 0.259 for the backbone and 0.249
-for distance weighting).
-
-\begin{table}[htbp]
+\begin{table}[H]
 \centering
-\caption{Seed-42 avGFP follow-up on 283 held-out double mutants.}
-\begin{tabular}{lrrr}
+\caption{Controlled avGFP comparison (seed 42). MAE and RMSE are in
+assay score units. The final column is Spearman correlation between
+predicted and observed deviations from the calibrated singles baseline.
+A dash in the residual column indicates an undefined correlation
+for the zero residual. The distance correction's fitness Spearman
+is unavailable in the Colab summary.}
+\label{tab:pairs}
+\small
+\begin{tabularx}{\linewidth}{@{}Yrrrr@{}}
 \toprule
-Model & Spearman & MAE & RMSE \\
+Model & Spearman & MAE & RMSE & Residual $\rho$\\
 \midrule
-ESM3 + Ridge & 0.5326 & 0.1799 & 0.2534 \\
-GeoEpiNet backbone & 0.5557 & 0.1667 & 0.2807 \\
-GeoEpiNet uniform pairs & 0.5497 & 0.1618 & 0.2652 \\
-GeoEpiNet distance-weighted pairs & 0.5562 & 0.1740 & 0.2892 \\
-Measured singles, additive & 0.6823 & 0.1103 & 0.1774 \\
-Measured singles, calibrated & 0.6823 & 0.1067 & 0.1541 \\
-Residual GeoEpiNet, all three settings & 0.6823 & 0.1067 & 0.1541 \\
+\multicolumn{5}{@{}l}{\textit{Predictors using fixed ESM3 embeddings}}\\
+Ridge                        & 0.5326 & 0.1799 & \textbf{0.2534} & 0.1863\\
+MLP                          & 0.2301 & 0.5213 & 0.6765 & 0.0991\\
+Extra Trees                  & 0.4828 & 0.2358 & 0.3181 & 0.1574\\
+GeoEpiNet backbone           & 0.5557 & 0.1667 & 0.2807 & 0.2587\\
+GeoEpiNet uniform pairs      & 0.5497 & \textbf{0.1618} & 0.2652 & \textbf{0.2894}\\
+GeoEpiNet distance-weighted  & \textbf{0.5562} & 0.1740 & 0.2892 & 0.2488\\
+\addlinespace
+\multicolumn{5}{@{}l}{\textit{Predictors with measured single-mutant scores}}\\
+Additive singles             & 0.6823 & 0.1103 & 0.1774 & 0.0419\\
+Calibrated singles           & 0.6823 & 0.1067 & 0.1541 & ---\\
+Calibrated singles + distance & --- & 0.1072 & 0.1542 & $-0.0120$\\
+Residual GeoEpiNet (all three settings) & 0.6823 & 0.1067 & 0.1541 & ---\\
 \bottomrule
-\end{tabular}
+\end{tabularx}
 \end{table}
 
-The calibrated baseline combines two measured single-mutant scores.
-A monotonic fit learned on training doubles adjusts the additive
-expectation for the assay response. Calibration lowered MAE and RMSE
-across five grouped splits in the CPU experiments. The residual
-GeoEpiNet heads add a learned correction when validation selects one.
-In the Colab run their predictions matched the calibrated baseline.
+The uniform pair head lowers MAE by $0.0050$ and RMSE by $0.0155$
+relative to the backbone. It also has the highest correlation with
+observed post-calibration deviations among the direct heads.
+Distance weighting raises the Spearman correlation for fitness
+by $0.0005$ relative to the backbone, while its MAE and RMSE both
+increase. Compared with Ridge, the distance-weighted head ranks
+variants better, while Ridge has lower RMSE. These trade-offs give
+no consistent advantage to distance weighting on this split. The
+paired residue-group bootstrap can quantify sampling uncertainty
+once the per-variant predictions from Colab are available. The
+values reported here are point estimates.
 
-\paragraph{How uncertain are the differences?}
-We prepared a paired bootstrap that resamples residue pairs. Each
-draw uses the same variants for every head. The intervals require
-the per-variant Colab prediction export. The current report gives
-point estimates from the available summary metrics.
+\subsection{How much do measured singles explain?}
+The additive baseline has MAE 0.1103 and RMSE 0.1774. Calibration
+retains the ranking and reduces those errors to 0.1067 and 0.1541.
+Across five grouped seed redraws, calibration lowers both errors
+in every redraw. The simple distance correction helps slightly
+in two, changes neither reported error in two, and slightly
+worsens both in one. In the completed Colab test all three
+residual heads match the calibrated baseline's test metrics.
+This shows the value of the calibrated readout when constituent
+single-mutant measurements can be used.
 
-\section{What can we conclude?}
-The original study shows that the strongest embedding and regressor
-combination varies by assay. The follow-up finds mixed effects of
-distance weighting on one avGFP test split. Its heads all use the same
-structure-conditioned embeddings. An ESM3 comparison with the
-structure input switched on and off would address how much those
-tokens contribute.
+\clearpage
+\section{Conclusion}
+The strongest combination of embedding and standard head varies by assay.
+GeoEpiNet leads both reported positional rankings. The exact avGFP
+partition behind that ranking is still unresolved. The controlled test carries that same modeling
+question into double mutants with unseen pairs of sites. Uniform
+interactions improve MAE over the backbone, while the tested distance
+weight gives a mixed result. Calibrated measured singles give the
+lowest errors in the setting where single-mutant scores are available.
+A comparison of ESM3 with and without structure tokens, using the
+same checkpoint and head, would isolate the contribution of structural
+conditioning to the embedding.
 
-The local Quadro K1100M could run the CPU baselines, and we completed
-the revised embedding run in Google Colab on a Tesla T4. The
-\href{https://github.com/ahmedtarek26/Protein-Language-Models-for-the-Prediction-of-Fitness-Landscapes}
-{project repository} includes the run commands and the bootstrap utility.
+\paragraph{Computing and reproduction.}
+I ran the baselines on the local CPU. The Quadro K1100M could
+not run ESM3 with the benchmark's CUDA setup, so I completed the
+structure-conditioned pair comparison on a Tesla T4 in Google Colab. The run uses the
+\texttt{gfp.benchmark} module with \texttt{--pair-only} and \texttt{--require-cuda}, a batch size of 1, and seed 42.
+The \href{https://github.com/ahmedtarek26/Protein-Language-Models-for-the-Prediction-of-Fitness-Landscapes}
+{project repository} provides the code, data retrieval instructions,
+and bootstrap utility.
 
-\paragraph{Data and background.}
-\href{https://proteingym.org/}{ProteinGym};
-\href{https://doi.org/10.1038/nature17995}{Sarkisyan et al., avGFP landscape};
-\href{https://doi.org/10.1073/pnas.1804015115}{Otwinowski et al., global epistasis};
-\href{https://www.rcsb.org/structure/1EMA}{avGFP structure 1EMA}.
-
+\begin{thebibliography}{9}
+\bibitem{proteingym}
+P. Notin et al.
+\href{https://doi.org/10.52202/075280-2810}{ProteinGym: Large-scale benchmarks for protein fitness prediction and design}.
+\textit{NeurIPS}, 2023.
+\bibitem{lin}
+Z. Lin et al.
+\href{https://doi.org/10.1126/science.ade2574}{Evolutionary-scale prediction of atomic-level protein structure with a language model}.
+\textit{Science}, 379:1123--1130, 2023.
+\bibitem{hayes}
+T. Hayes et al.
+\href{https://doi.org/10.1126/science.ads0018}{Simulating 500 million years of evolution with a language model}.
+\textit{Science}, 387:850--858, 2025.
+\bibitem{stiffler}
+M. A. Stiffler, D. R. Hekstra, and R. Ranganathan.
+\href{https://doi.org/10.1016/j.cell.2015.01.035}{Evolvability as a function of purifying selection in TEM-1 $\beta$-lactamase}.
+\textit{Cell}, 160:882--892, 2015.
+\bibitem{sarkisyan}
+K. S. Sarkisyan et al.
+\href{https://doi.org/10.1038/nature17995}{Local fitness landscape of the green fluorescent protein}.
+\textit{Nature}, 533:397--401, 2016.
+\bibitem{otwinowski}
+J. Otwinowski, D. M. McCandlish, and J. B. Plotkin.
+\href{https://doi.org/10.1073/pnas.1804015115}{Inferring the shape of global epistasis}.
+\textit{PNAS}, 115:E7550--E7558, 2018.
+\end{thebibliography}
 \end{document}
