@@ -6,7 +6,7 @@
   "random_cohort_size": 2500,
   "wt_score": 3.72,
   "wt_score_source": "Gonzalez Somermeyer et al. (2022), eLife 75842, Table 1, reported mean",
-  "assay_csv_sha256": "581e0478938e493786a6b52aca6aa60289c2775f71e9959ad7bae01694e3e76a",
+  "assay_csv_sha256": "05b97d36a23363331b271edc56f1496b9a539109fd006e65532f91e9903a0838",
   "metadata_sha256": "62ce7760fd66873cb06ccb2cf8c7fa1869e2ad974734b657609f4cbcc7faaf29",
   "pdb_sha256": "f1b9fdc2b871cc41f21f645a21b4948ce12d79b29197256330b108c9b503b088",
   "template_residues_available": 223,
@@ -21,13 +21,71 @@
     ]
   },
   "packages": {
-    "numpy": "2.5.5",
-    "pandas": "3.1.1",
-    "scipy": "1.18.1",
-    "scikit-learn": "1.9.1",
-    "matplotlib": "3.11.2"
+    "numpy": "2.4.6",
+    "pandas": "2.2.3",
+    "scipy": "1.16.3",
+    "scikit-learn": "1.6.1",
+    "matplotlib": "3.10.0"
   },
   "pair_calibration_weight": 0.75,
-  "plm_executed": false,
-  "embeddings": []
+  "plm_executed": true,
+  "plm_scope": "full",
+  "plm_compute": {
+    "device": "cuda",
+    "gpu": "Tesla T4",
+    "cuda_version": "13.0"
+  },
+  "embeddings": [
+    {
+      "mode": "ESM-2 sequence",
+      "checkpoint": "facebook/esm2_t33_650M_UR50D",
+      "variants_sha256": "ae6f974266fb18b2b4482a84feb4f22576c07c55319dc506e736b00941575660",
+      "reference_sha256": "9be57dbaa8e6d8b324cd1a84684901808c38b3b84f940c08e00a0323f4215e9f",
+      "template_sha256": null,
+      "library": "transformers==4.57.6",
+      "torch": "2.11.0",
+      "device": "cuda",
+      "cuda": "13.0",
+      "gpu_capability": [
+        7,
+        5
+      ],
+      "batch_size": 1,
+      "implementation_sha256": "69f3dea8ab74f453a5118e8c521d8506dd2e91fd94ed1a5eee821284afa1696a"
+    },
+    {
+      "mode": "ESM3 sequence",
+      "checkpoint": "esm3_sm_open_v1",
+      "variants_sha256": "ae6f974266fb18b2b4482a84feb4f22576c07c55319dc506e736b00941575660",
+      "reference_sha256": "9be57dbaa8e6d8b324cd1a84684901808c38b3b84f940c08e00a0323f4215e9f",
+      "template_sha256": null,
+      "library": "esm==3.4.2",
+      "torch": "2.11.0",
+      "device": "cuda",
+      "cuda": "13.0",
+      "gpu_capability": [
+        7,
+        5
+      ],
+      "batch_size": 1,
+      "implementation_sha256": "69f3dea8ab74f453a5118e8c521d8506dd2e91fd94ed1a5eee821284afa1696a"
+    },
+    {
+      "mode": "ESM3 structure tokens",
+      "checkpoint": "esm3_sm_open_v1",
+      "variants_sha256": "ae6f974266fb18b2b4482a84feb4f22576c07c55319dc506e736b00941575660",
+      "reference_sha256": "9be57dbaa8e6d8b324cd1a84684901808c38b3b84f940c08e00a0323f4215e9f",
+      "template_sha256": "7de8309ee8648cc239075d54fefe4d8111eedfa46e3d406fc870a12cc567b29d",
+      "library": "esm==3.4.2",
+      "torch": "2.11.0",
+      "device": "cuda",
+      "cuda": "13.0",
+      "gpu_capability": [
+        7,
+        5
+      ],
+      "batch_size": 1,
+      "implementation_sha256": "69f3dea8ab74f453a5118e8c521d8506dd2e91fd94ed1a5eee821284afa1696a"
+    }
+  ]
 }
